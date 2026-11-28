@@ -99,7 +99,7 @@ tasks.register('releaseZip', Zip) {
     archiveFileName = "${mod_id}-${project.version}.zip"
     destinationDirectory = layout.projectDirectory.dir('dist')
     from(modJar.flatMap { it.archiveFile })
-    from(layout.projectDirectory) { include 'README.md', 'CHANGELOG.md', 'AFK.md', 'CHANGELOG-AFK.md' }
+    from(layout.projectDirectory) { include 'README.md', 'CHANGELOG.md', 'changelog-neoforge.md', 'AFK.md', 'CHANGELOG-AFK.md' }
     from('docs') { into 'docs' }
     from('milestone-delivery') { into 'milestone-delivery' }
 }
