@@ -1,0 +1,55 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="crimeserveressentials"
+version="${version}"
+displayName="Crime Server Essentials"
+authors="C&K Organized Crime"
+description='''Modular server essentials powered by LuckPerms.'''
+
+[[mixins]]
+config="crimeserveressentials.mixins.json"
+
+[[dependencies.crimeserveressentials]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.crimeserveressentials]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.crimeserveressentials]]
+modId="luckperms"
+type="required"
+versionRange="[5.4,)"
+ordering="AFTER"
+side="SERVER"
+
+[[dependencies.crimeserveressentials]]
+modId="ftbquests"
+type="optional"
+versionRange="[2101.1.37,2101.2)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.crimeserveressentials]]
+modId="cplots"
+type="optional"
+versionRange="[1.0.30,2)"
+ordering="AFTER"
+side="SERVER"
+
+[[dependencies.crimeserveressentials]]
+modId="ae2"
+type="optional"
+versionRange="[19.2.18,19.3)"
+ordering="AFTER"
+side="SERVER"

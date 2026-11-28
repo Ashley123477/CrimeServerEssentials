@@ -1,0 +1,123 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.ftb.dev/releases'; content { includeGroup 'dev.ftb.mods' } }
+    maven { url = 'https://api.modrinth.com/maven' }
+}
+
+neoForge {
+    version = neo_version
+    runs {
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        crimeserveressentials { sourceSet sourceSets.main }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.crimeserveressentials
+    }
+}
+
+configurations { runtimeClasspath.extendsFrom localRuntime }
+dependencies {
+    jarJar(implementation('org.xerial:sqlite-jdbc:3.53.4.0'))
+    additionalRuntimeClasspath 'org.xerial:sqlite-jdbc:3.53.4.0'
+    compileOnly('dev.ftb.mods:ftb-quests-neoforge:2101.1.37') { transitive = false }
+    compileOnly('dev.ftb.mods:ftb-library-neoforge:2101.1.37') { transitive = false }
+    // LuckPerms provides the API at runtime. Never bundle a second API copy.
+    compileOnly "net.luckperms:api:${luckperms_api_version}"
+    localRuntime "maven.modrinth:luckperms:${luckperms_version}"
+    testImplementation "net.luckperms:api:${luckperms_api_version}"
+    testRuntimeOnly "maven.modrinth:luckperms:${luckperms_version}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testImplementation 'org.mockito:mockito-core:5.14.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+    // Optional adapter compile inputs; never packaged in the CSE JAR.
+    def licenceMods = providers.gradleProperty('licenceModsDir').getOrElse('../Server Files 1.21.1 LIVE/server-files/mods')
+    def licenceCplots = providers.gradleProperty('cplotsAdapterJar').getOrElse('../LATEST BUILT JARS/cplots-1.0.30.jar')
+    compileOnly files("${licenceMods}/appliedenergistics2-19.2.18.jar", licenceCplots)
+    // Load the real optional FTB reward and its dependencies in compatibility tests.
+    if (providers.gradleProperty('ftbIntegrationModsDir').isPresent()) {
+        def directory = file(providers.gradleProperty('ftbIntegrationModsDir').get())
+        ['ftb-quests-neoforge-2101.1.37.jar', 'ftb-library-neoforge-2101.1.37.jar',
+         'ftb-teams-neoforge-2101.1.11.jar', 'ftb-filter-system-neoforge-21.1.4.jar',
+         'architectury-13.0.11-neoforge.jar'].each { name ->
+            def integrationJar = new File(directory, name)
+            if (!integrationJar.isFile()) throw new GradleException("Missing FTB integration dependency: ${integrationJar}")
+            testRuntimeOnly files(integrationJar)
+        }
+    }
+    // Optional local CEconomy JAR for transforming every integration target in the NeoForge test launcher.
+    if (providers.gradleProperty('auditIntegrationJar').isPresent()) {
+        def integrationJar = file(providers.gradleProperty('auditIntegrationJar').get())
+        if (!integrationJar.isFile()) throw new GradleException("auditIntegrationJar does not exist: ${integrationJar}")
+        testRuntimeOnly files(integrationJar)
+    }
+    if (providers.gradleProperty('networkIntegrationJar').isPresent()) {
+        def integrationJar = file(providers.gradleProperty('networkIntegrationJar').get())
+        if (!integrationJar.isFile()) throw new GradleException("networkIntegrationJar does not exist: ${integrationJar}")
+        testRuntimeOnly files(integrationJar)
+    }
+    if (providers.gradleProperty('worldEditIntegrationJar').isPresent()) {
+        def integrationJar = file(providers.gradleProperty('worldEditIntegrationJar').get())
+        if (!integrationJar.isFile()) throw new GradleException("worldEditIntegrationJar does not exist: ${integrationJar}")
+        testRuntimeOnly files(integrationJar)
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'neo_version', neo_version
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand version: project.version, neo_version: neo_version
+    }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(AbstractArchiveTask).configureEach { preserveFileTimestamps = false; reproducibleFileOrder = true }
+test { useJUnitPlatform() }
+
+def modJar = tasks.named('jar', Jar)
+
+tasks.register('releaseZip', Zip) {
+    group = 'distribution'
+    description = 'Packages the verified mod JAR and current installation/upgrade documentation.'
+    dependsOn modJar, tasks.named('check')
+    archiveFileName = "${mod_id}-${project.version}.zip"
+    destinationDirectory = layout.projectDirectory.dir('dist')
+    from(modJar.flatMap { it.archiveFile })
+    from(layout.projectDirectory) { include 'README.md', 'CHANGELOG.md', 'AFK.md', 'CHANGELOG-AFK.md' }
+    from('docs') { into 'docs' }
+    from('milestone-delivery') { into 'milestone-delivery' }
+}
+
+tasks.register('releasePackage') {
+    group = 'distribution'
+    description = 'Builds, copies the latest verified JAR, and creates a documented ZIP with SHA-256 checksums.'
+    dependsOn tasks.named('build'), tasks.named('releaseZip')
+    doLast {
+        def artifacts = [modJar.get().archiveFile.get().asFile, tasks.named('releaseZip', Zip).get().archiveFile.get().asFile]
+        def sums = artifacts.collect { artifact ->
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(artifact.bytes).encodeHex().toString()
+            "${digest}  ${artifact.name}"
+        }.join('\n') + '\n'
+        layout.projectDirectory.file("dist/${mod_id}-${project.version}.sha256").asFile.setText(sums, 'UTF-8')
+    }
+}
+
+// Shared release destination and per-mod previous-version cleanup.
+ext.workspacePublishAlias = 'copyLatestBuild'
+apply from: '../build-tools/shared-release-output.gradle'

@@ -1,0 +1,48 @@
+# Gradle / build output
+.gradle/
+.gradle-*/
+build/
+build-*/
+out/
+bin/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Run directories and logs
+run/
+runs/
+run-*/
+logs/
+*.log
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+.vscode/
+
+# Local tooling, QA artefacts and release bundles
+.tools/
+verification/
+dist/
+milestone-delivery/
+tools/
+config/
+
+# Secrets and local settings
+.env
+.env.*
+*.token
+local.properties
+gradle-local.properties
+
+# AI / assistant working files
+qwen-tmp/
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.wakatime-project
